@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% block heading %}Expense categories{% endblock %}
+{% block content %}
+<div class="subnav"><a href="{% url 'finance:expense_list' %}">Transactions</a><a class="active" href="{% url 'finance:category_list' %}">Categories</a><a href="{% url 'reports:report_list' %}">Reports</a></div>
+<div class="grid-sidebar">
+  <div>
+  {% for label, cats in groups %}
+    <section class="card"><h3>{{ label }}</h3>
+      {% for c in cats %}
+        <div class="cat-line">
+          <span class="swatch" style="background:{{ c.color }}"></span><strong>{{ c.name }}</strong>{% if c.is_default %}<small class="muted">default</small>{% endif %}
+          <span class="grow"></span>
+          <a class="icon-btn" href="{% url 'finance:category_edit' c.pk %}" aria-label="Edit {{ c.name }}">{% include "partials/icon.html" with name="edit" %}</a>
+          {% if not c.is_default %}
+          <form method="post" action="{% url 'finance:category_delete' c.pk %}" class="js-confirm" data-confirm="Delete the category “{{ c.name }}”?">{% csrf_token %}
+            <button class="icon-btn danger" aria-label="Delete {{ c.name }}">{% include "partials/icon.html" with name="trash" %}</button></form>
+          {% endif %}
+        </div>
+      {% empty %}<p class="muted">No {{ label|lower }} categories.</p>{% endfor %}
+    </section>
+  {% endfor %}
+  </div>
+  <aside class="card form-card"><h3>New category</h3>
+    <form method="post" action="{% url 'finance:category_add' %}">{% csrf_token %}
+      {% include "account/_field.html" with field=form.name %}
+      {% include "account/_field.html" with field=form.kind %}
+      {% include "account/_field.html" with field=form.color %}
+      <button class="btn btn-primary btn-block">Add category</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

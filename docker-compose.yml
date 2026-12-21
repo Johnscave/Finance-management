@@ -1,0 +1,44 @@
+
+x-django: &django
+  build: .
+  env_file: .env
+  environment:
+    DJANGO_DEBUG: "false"
+    DB_ENGINE: postgres
+    POSTGRES_HOST: db
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/1
+  volumes:
+    - media:/app/media
+    - ml_models:/app/ml_models
+  depends_on: [db, redis]
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-finora}
+      POSTGRES_USER: ${POSTGRES_USER:-finora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+  web:
+    <<: *django
+    command: sh -c "python manage.py migrate --noinput && python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -"
+    ports: ["8000:8000"]
+  worker:
+    <<: *django
+    command: celery -A config worker -l info
+  beat:
+    <<: *django
+    command: celery -A config beat -l info
+  streamlit:
+    build: ./streamlit_app
+    environment:
+      DJANGO_API_URL: http://web:8000         
+      STREAMLIT_SERVICE_KEY: ${STREAMLIT_SERVICE_KEY:?set STREAMLIT_SERVICE_KEY in .env}
+    ports: ["8501:8501"]
+    depends_on: [web]
+
+volumes: {pgdata: {}, media: {}, ml_models: {}}

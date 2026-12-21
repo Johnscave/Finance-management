@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block content %}
+<div class="settings-grid">
+<form method="post" enctype="multipart/form-data" class="card form-card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="profile">
+  <h3>Profile</h3>
+  <div class="avatar-row">{% if user.profile.photo %}<img class="avatar lg" src="{{ user.profile.photo.url }}" alt="">{% else %}<span class="avatar lg">{{ user.display_name|slice:":1"|upper }}</span>{% endif %}
+    <div>{% include "account/_field.html" with field=profile_form.photo %}{% if user.profile.photo %}<label class="check">{{ profile_form.remove_photo }} {{ profile_form.remove_photo.label }}</label>{% endif %}</div></div>
+  {% include "account/_field.html" with field=profile_form.first_name %}
+  {% include "account/_field.html" with field=profile_form.last_name %}
+  {% include "account/_field.html" with field=profile_form.default_currency %}
+  <button class="btn btn-primary">Save profile</button>
+</form>
+
+<section class="card form-card"><h3>Appearance</h3>
+  <p class="muted">Choose how Finsight looks. “System” follows your device.</p>
+  <div class="seg" id="theme-seg"><label><input type="radio" name="theme" value="light"><span>Light</span></label>
+    <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    <label><input type="radio" name="theme" value="system"><span>System</span></label></div>
+  <h3 class="mt">Currency</h3>
+  <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="currency">
+    {% include "account/_field.html" with field=currency_form.currency %}
+    <p class="muted small">Changing currency converts displayed amounts for <strong>{{ finance_profile.name }}</strong> using live exchange rates; original records are preserved.</p>
+    <button class="btn btn-ghost">Update currency</button></form>
+  <h3 class="mt">Finance profiles</h3>
+  <p class="muted">Add, rename, switch or delete profiles.</p><a class="btn btn-ghost" href="{% url 'accounts:profile' %}#finance-profiles">Manage profiles</a>
+</section>
+
+<form method="post" class="card form-card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="email">
+  <h3>Email</h3><p class="muted">Current: {{ user.email }}</p>
+  {% include "account/_field.html" with field=email_form.new_email %}
+  {% if email_form.password %}{% include "account/_field.html" with field=email_form.password %}{% endif %}
+  <button class="btn btn-ghost">Change email</button></form>
+
+<form method="post" class="card form-card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="password">
+  <h3>{% if has_password %}Change password{% else %}Set a password{% endif %}</h3>
+  {% for field in password_form %}{% include "account/_field.html" with field=field %}{% endfor %}
+  <button class="btn btn-ghost">Save password</button></form>
+
+<section class="card form-card"><h3>Your data</h3>
+  <p class="muted">Download everything you’ve stored in Finsight (transactions, budgets, payments, reminders, categories) as a ZIP of CSV files.</p>
+  <a class="btn btn-ghost" href="{% url 'accounts:export_data' %}">Export my data</a>
+  <a class="btn btn-ghost" href="{% url 'reports:report_list' %}">Download reports</a>
+</section>
+
+<section class="card form-card danger-zone"><h3>Danger zone</h3>
+  <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="delete_data">
+    <h4>Delete all financial data</h4><p class="muted small">Removes every transaction, budget, regular payment, reminder, insight and notification. Your account and profiles stay.</p>
+    {% include "account/_field.html" with field=delete_data_form.confirm %}<button class="btn btn-danger">Delete my data</button></form>
+  <hr>
+  <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="delete_account">
+    <h4>Delete my account</h4><p class="muted small">Permanently deletes your login and everything above. This cannot be undone.</p>
+    {% include "account/_field.html" with field=delete_account_form.confirm_email %}
+    {% if delete_account_form.password %}{% include "account/_field.html" with field=delete_account_form.password %}{% endif %}
+    <button class="btn btn-danger">Delete account</button></form>
+</section>
+</div>
+{% endblock %}

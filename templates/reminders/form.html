@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ mode }} reminder{% endblock %}
+{% block heading %}{{ mode }} reminder{% endblock %}
+{% block content %}
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="grid-2">
+    {% include "account/_field.html" with field=form.title %}
+    {% include "account/_field.html" with field=form.amount %}
+    {% include "account/_field.html" with field=form.due_date %}
+    {% include "account/_field.html" with field=form.due_time %}
+    {% include "account/_field.html" with field=form.lead_hours %}
+  </div>
+  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'reminders:reminders' %}">Cancel</a><button class="btn btn-primary">Save</button></div>
+</form>
+{% endblock %}

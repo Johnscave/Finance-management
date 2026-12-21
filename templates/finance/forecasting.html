@@ -1,0 +1,181 @@
+﻿{% extends "base.html" %}
+{% load static tags %}
+{% block title %}Forecasting{% endblock %}
+{% block heading %}Linear Regression Forecasting <span class="muted small" tabindex="0" title="Finsight analyses your past income and expenses to estimate your finances for the coming months. These are predictions based on historical patterns, not guaranteed amounts." aria-label="Finsight analyses your past income and expenses to estimate your finances for the coming months. These are predictions based on historical patterns, not guaranteed amounts." style="cursor:help;font-weight:400;margin-left:4px">&#9432;</span>{% endblock %}
+{% block content %}
+<form class="card toolbar" method="get" id="forecast-form">
+  <div>
+    <span class="muted small">Forecast horizon</span>
+    <div class="muted small" style="font-size:.76rem">Choose how many upcoming months you want to forecast.</div>
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Forecast horizon">
+    {% for h in horizon_choices %}
+      <label><input type="radio" name="horizon" value="{{ h }}" {% if horizon_selected == h %}checked{% endif %}><span>{{ h }} month{{ h|pluralize }}</span></label>
+    {% endfor %}
+  </div>
+  <button class="btn btn-primary" type="submit" id="forecast-update-btn">Update</button>
+  <span class="grow"></span>
+  {% if report %}
+    <small class="muted">Target MAPE: <b> {{ report.mape_target }}%</b> · Last evaluated: {{ report.last_evaluation_date|date:"d M Y" }}</small>
+  {% endif %}
+</form>
+
+{% if forecast_error %}
+  <div class="insight sev-critical"><strong>Forecast unavailable</strong><p>{{ forecast_error }}</p></div>
+{% elif not report %}
+  <div class="notice">No forecast data is available right now.</div>
+{% else %}
+{% if report.currency_message %}
+  <div class="insight sev-warning"><strong>Currency notice</strong><p>{{ report.currency_message }}</p></div>
+{% endif %}
+
+{% if report.primary_mape is not None %}
+  {% if report.primary_accuracy_status == 'meets_target' %}
+    <div class="insight"><strong>Accuracy notice</strong><p>Forecast MAPE is within the target of {{ report.mape_target }}%. Average absolute forecasting error: {% if report.primary_mae is not None %}{% money report.primary_mae %}{% else %}N/A{% endif %}.</p></div>
+  {% else %}
+    <div class="insight sev-warning"><strong>Accuracy notice</strong><p>Forecast MAPE is above the target of {{ report.mape_target }}%. Average absolute forecasting error: {% if report.primary_mae is not None %}{% money report.primary_mae %}{% else %}N/A{% endif %}. Additional historical transaction data may help improve trend forecasting.</p></div>
+  {% endif %}
+{% endif %}
+
+{% if report.low_history_warning %}
+  <div class="insight sev-warning"><strong>Data notice</strong><p>Limited historical data: Fewer than 6 complete months of transactions are available. Forecasts are generated using the available history, but additional transaction history is recommended for more reliable trend predictions.</p></div>
+{% endif %}
+
+{% if report.excluded_incomplete_month %}
+  <div class="notice">Current in-progress month (<strong>{{ report.excluded_incomplete_month }}</strong>) is excluded from training and MAPE evaluation to prevent partial-month bias.</div>
+{% endif %}
+
+<section class="kpis">
+  <article class="kpi">
+    <span>Next month expenses{% if report.expense.predictions %} ({{ report.expense.predictions.0.month }}){% endif %}</span>
+    <strong>{% if report.expense.predictions %}{% money report.expense.predictions.0.value %}{% else %}{% endif %}</strong>
+    <small>Estimated spending based on your previous expenses.</small>
+    <small>{% if report.expense.available %}Trend: {{ report.expense.trend|title }}{% if report.expense.mape is not None %} · MAPE {{ report.expense.mape }}%{% endif %}{% else %}Insufficient expense history.{% endif %}</small>
+  </article>
+  <article class="kpi">
+    <span>Next month income{% if report.income.predictions %} ({{ report.income.predictions.0.month }}){% endif %}</span>
+    <strong>{% if report.income.predictions %}{% money report.income.predictions.0.value %}{% else %}{% endif %}</strong>
+    <small>Estimated earnings based on your previous income.</small>
+    <small>{% if report.income.available %}Trend: {{ report.income.trend|title }}{% if report.income.mape is not None %} · MAPE {{ report.income.mape }}%{% endif %}{% else %}Insufficient income history.{% endif %}</small>
+  </article>
+  <article class="kpi {% if report.savings.predictions and report.savings.predictions.0.value < 0 %}neg{% elif report.savings.predictions and report.savings.predictions.0.value > 0 %}pos{% endif %}">
+    <span>Next month projected savings{% if report.savings.predictions %} ({{ report.savings.predictions.0.month }}){% endif %}</span>
+    <strong>{% if report.savings.predictions %}{% money report.savings.predictions.0.value %}{% else %}{% endif %}</strong>
+    <small>Expected income remaining after expenses.</small>
+    <small>{% if report.savings.available %}Income ’ expenses{% if report.savings.mape is not None %} · MAPE {{ report.savings.mape }}%{% endif %}{% else %}Requires both income and expense forecasts.{% endif %}</small>
+  </article>
+  <article class="kpi">
+    <span>FORECAST ACCURACY (MAPE)</span>
+    <strong>{% if report.primary_mape is not None %}{{ report.primary_mape }}%{% else %}N/A{% endif %}</strong>
+    <small>Target:  {{ report.mape_target }}% · Avg miss: {% if report.primary_mae is not None %}{% money report.primary_mae %}{% else %}N/A{% endif %}</small>
+    <small>Measures how closely previous predictions matched actual results. Lower values generally indicate better accuracy.</small>
+  </article>
+</section>
+
+<section class="card">
+  <div class="row-between">
+    <div>
+      <h3>Historical actuals vs Linear Regression forecast</h3>
+      <small class="muted">Solid lines show past actual values. Dashed lines show future predictions.</small>
+    </div>
+    <small class="muted">Click legend to focus a series</small>
+  </div>
+  {% if report.expense.history or report.income.history %}
+    <svg id="forecast-chart" viewBox="0 0 760 290" style="width:100%;height:auto;display:block" role="img" aria-label="Historical vs forecasted monthly trends"></svg>
+    <ul class="legend" id="forecast-legend" style="flex-direction:row;flex-wrap:wrap;margin-top:12px">
+      <li><button type="button" class="link-btn" data-series="expense" aria-pressed="true" style="display:inline-flex;align-items:center;gap:8px;color:inherit;font-weight:600"><span class="dot" style="background:var(--danger)"></span>Expenses</button></li>
+      <li><button type="button" class="link-btn" data-series="income" aria-pressed="true" style="display:inline-flex;align-items:center;gap:8px;color:inherit;font-weight:600"><span class="dot" style="background:var(--ok)"></span>Income</button></li>
+      <li><button type="button" class="link-btn" data-series="savings" aria-pressed="true" style="display:inline-flex;align-items:center;gap:8px;color:inherit;font-weight:600"><span class="dot" style="background:var(--primary)"></span>Savings</button></li>
+    </ul>
+    {{ report.chart_payload|json_script:"forecast-chart-data" }}
+  {% else %}
+    <div class="empty-inline">No completed monthly transactions available yet for forecasting.</div>
+  {% endif %}
+</section>
+
+<div class="grid-2 align-start">
+  {% for c in categories %}
+    <section class="card">
+      <div class="row-between">
+        <h3>{{ c.label }}</h3>
+        <span class="pill {% if c.accuracy_status == 'meets_target' %}risk-low{% elif c.accuracy_status == 'warning' %}risk-high{% else %}risk-unknown{% endif %}">{{ c.accuracy_label }}</span>
+      </div>
+      {% if c.message %}<div class="notice">{{ c.message }}</div>{% endif %}
+      <div class="budget-stats" style="margin-bottom:12px">
+        <div><span>Actual MAPE</span><strong>{% if c.mape is not None %}{{ c.mape }}%{% else %}N/A{% endif %}</strong></div>
+        <div><span>MAE (Avg miss)</span><strong>{% if c.mae is not None %}{% money c.mae %}{% else %}N/A{% endif %}</strong></div>
+        <div><span>Target MAPE</span><strong> {{ report.mape_target }}%</strong></div>
+        <div><span>Evaluated / Zeros</span><strong>{{ c.evaluated_count }} / {{ c.excluded_zero_count }}</strong></div>
+      </div>
+      {% if c.intercept is not None and c.slope is not None %}
+        <p class="muted small">Model: <code>· = {{ c.intercept }} + ({{ c.slope }})x</code> · Trend: <strong>{{ c.trend|title }}</strong>
+          {% if c.better_than_baseline is True %} · Outperforms previous-month baseline
+          {% elif c.better_than_baseline is False %} · Worse than previous-month baseline{% endif %}</p>
+      {% endif %}
+      {% if c.predictions %}
+        <table class="table" style="min-width:0">
+          <thead><tr><th>Forecast month</th><th class="num">Predicted</th></tr></thead>
+          <tbody>
+            {% for p in c.predictions %}
+              <tr><td>{{ p.month }}</td><td class="num"><strong>{% money p.value %}</strong></td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+
+{% for c in categories %}
+  {% if c.error_rows %}
+    <section class="card table-card">
+      <div style="padding:18px 20px 8px">
+        <h3>{{ c.label }}  chronological validation (actual vs forecasted)</h3>
+        {% if c.top_error_months %}
+          <p class="muted small">Largest error months: {% for r in c.top_error_months %}{{ r.month }} ({{ r.percentage_error }}%){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+        {% endif %}
+      </div>
+      <table class="table">
+        <thead><tr><th>Month</th><th class="num">Actual</th><th class="num">Forecasted</th><th class="num">Abs. Error</th><th class="num">% Error</th><th class="num">Prev. Month Baseline</th></tr></thead>
+        <tbody>
+          {% for r in c.error_rows %}
+            <tr>
+              <td>{{ r.month }}</td>
+              <td class="num">{% money r.actual %}</td>
+              <td class="num">{% money r.forecasted %}</td>
+              <td class="num">{% money r.absolute_error %}</td>
+              <td class="num {% if r.percentage_error is not None and r.percentage_error > report.mape_target %}neg-text{% endif %}">{% if r.percentage_error is not None %}{{ r.percentage_error }}%{% else %}Excluded (0){% endif %}</td>
+              <td class="num">{% if r.baseline_forecast is not None %}{% money r.baseline_forecast %}{% else %}{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% endif %}
+  {% if c.snapshot_error_rows %}
+    <section class="card table-card">
+      <div style="padding:18px 20px 8px">
+        <h3>{{ c.label }}  saved historical forecast monitoring</h3>
+        <p class="muted small">Snapshot MAPE: {% if c.snapshot_mape is not None %}{{ c.snapshot_mape }}%{% else %}N/A{% endif %}</p>
+      </div>
+      <table class="table">
+        <thead><tr><th>Target month</th><th class="num">Actual</th><th class="num">Original Forecast</th><th class="num">Abs. Error</th><th class="num">% Error</th></tr></thead>
+        <tbody>
+          {% for r in c.snapshot_error_rows %}
+            <tr>
+              <td>{{ r.month }}</td>
+              <td class="num">{% money r.actual %}</td>
+              <td class="num">{% money r.forecasted %}</td>
+              <td class="num">{% money r.absolute_error %}</td>
+              <td class="num">{% if r.percentage_error is not None %}{{ r.percentage_error }}%{% else %}Excluded (0){% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  {% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/forecasting.js' %}" defer></script>{% endblock %}
+

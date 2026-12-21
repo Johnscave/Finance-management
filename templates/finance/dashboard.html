@@ -1,0 +1,89 @@
+﻿{% extends "base.html" %}
+{% load static tags %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block content %}
+<section class="greeting">
+  <h2><span id="greeting-word" data-fallback="Hello">Hello</span>, {{ user.display_name }}</h2>
+  <p class="muted">{{ finance_profile.name }} · {{ period_label }}</p>
+</section>
+
+<form class="card toolbar" method="get" id="period-form">
+  <div class="seg" role="radiogroup" aria-label="Period">
+    {% for value, label in period_choices %}
+      <label><input type="radio" name="period" value="{{ value }}" {% if period_kind == value %}checked{% endif %}><span>{{ label }}</span></label>
+    {% endfor %}
+    {% if budgets %}<label><input type="radio" name="period" value="budget" {% if period_kind == 'budget' %}checked{% endif %}><span>Budget</span></label>{% endif %}
+  </div>
+  <div class="inline-fields" id="custom-fields" {% if period_kind != 'custom' %}hidden{% endif %}>
+    <input type="date" name="start" value="{{ start|date:'Y-m-d' }}" aria-label="Start date">
+    <span>to</span>
+    <input type="date" name="end" value="{{ end|date:'Y-m-d' }}" aria-label="End date">
+  </div>
+  {% if budgets %}
+  <div class="inline-fields" id="budget-field" {% if period_kind != 'budget' %}hidden{% endif %}>
+    <select name="budget" aria-label="Budget">
+      {% for b in budgets %}<option value="{{ b.pk }}" {% if selected_budget.pk == b.pk %}selected{% endif %}>{{ b.name }} ({{ b.start_date|date:"d M" }}  {{ b.end_date|date:"d M Y" }})</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <button class="btn btn-primary" type="submit">Apply</button>
+</form>
+
+<section class="kpis">
+  <article class="kpi"><span>Total budget</span><strong>{% money summary.budget %}</strong></article>
+  <article class="kpi"><span>Total spent</span><strong>{% money summary.spent %}</strong></article>
+  <article class="kpi {% if summary.remaining < 0 %}neg{% else %}pos{% endif %}"><span>Remaining budget</span><strong>{% money summary.remaining %}</strong></article>
+  <article class="kpi"><span>Income</span><strong>{% money summary.income %}</strong></article>
+  <article class="kpi"><span>Savings</span><strong>{% money summary.savings %}</strong></article>
+  <article class="kpi {% if summary.profit_loss < 0 %}neg{% elif summary.income > 0 %}pos{% endif %}">
+    <span>{% if summary.profit_loss < 0 %}Loss{% else %}Profit{% endif %}</span>
+    <strong>{% if summary.income > 0 or summary.spent > 0 %}{% money summary.profit_loss signed=True %}{% else %}â€”{% endif %}</strong>
+    <small>Income spent</small>
+  </article>
+</section>
+
+<section class="card donut-card">
+  <h3>Budget overview</h3>
+  {% if not has_budget %}
+    <div class="notice">You haven't set a budget covering this period. <a href="{% url 'finance:budget_add' %}">Create one</a> to see how much is left.</div>
+  {% endif %}
+  <div class="donut-wrap">
+    <div class="donut">
+      <svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Budget, spent and remaining"></svg>
+      <div class="donut-center">
+        {% if summary.remaining < 0 %}<small>Over budget by</small><strong class="neg-text">{% money summary.overspent %}</strong>
+        {% elif has_budget %}<small>Remaining</small><strong>{% money summary.remaining %}</strong>
+        {% else %}<small>Spent</small><strong>{% money summary.spent %}</strong>{% endif %}
+        {% if summary.percent_used is not None %}<small>{{ summary.percent_used }}% used</small>{% endif %}
+      </div>
+    </div>
+    <ul class="legend">
+      <li><span class="dot" style="background:var(--muted-track)"></span>Remaining <b>{% money summary.remaining %}</b></li>
+      {% for c in summary.categories %}<li><span class="dot" style="background:{{ c.color }}"></span>{{ c.name }} <b>{% money c.total %}</b></li>{% endfor %}
+      <li class="legend-total">Total budget <b>{% money summary.budget %}</b></li>
+    </ul>
+  </div>
+  {{ chart_data|json_script:"chart-data" }}
+</section>
+
+<section class="card">
+  <div class="row-between"><h3>Insights for you</h3><a href="{% url 'finance:insights' %}">View all{% if insight_total %} ({{ insight_total }}){% endif %} </a></div>
+  {% include "finance/_insight_list.html" with insights=insights %}
+</section>
+
+<section class="card">
+  <h3>Spending by category <small class="muted">most to least</small></h3>
+  {% for c in summary.categories %}
+    <div class="cat-row">
+      <div class="cat-top"><span class="dot" style="background:{{ c.color }}"></span><strong>{{ c.name }}</strong>
+        <span class="grow"></span><span>{% money c.total %}</span><small class="muted">{{ c.share }}%</small></div>
+      <div class="bar"><i style="width:{{ c.share }}%;background:{{ c.color }}"></i></div>
+    </div>
+  {% empty %}
+    <div class="empty-inline">No expenses in this period yet. <a href="{% url 'finance:transaction_add' %}">Add your first one</a>.</div>
+  {% endfor %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/dashboard.js' %}" defer></script>{% endblock %}
+

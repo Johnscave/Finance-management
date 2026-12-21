@@ -1,0 +1,40 @@
+﻿{% extends "base.html" %}
+{% load tags %}
+{% block title %}Regular payments{% endblock %}
+{% block heading %}Regular payments{% endblock %}
+{% block content %}
+<div class="subnav"><span class="muted">Rent, subscriptions, tuition, utilities, insurance, EMIs, memberships</span><span class="grow"></span>
+  <a class="btn btn-primary" href="{% url 'payments:payment_add' %}">{% include "partials/icon.html" with name="plus" %} Add payment</a></div>
+
+{% for p in active %}
+<article class="card pay-row">
+  <span class="swatch" style="background:{{ p.category.color }}"></span>
+  <div class="grow"><h3>{{ p.name }}</h3>
+    <p class="muted small">{{ p.get_frequency_display }} · {{ p.category.name }} · reminder {{ p.get_reminder_lead_hours_display|lower }}</p></div>
+  <div class="pay-amount"><strong>{% money p.amount from_currency=p.currency %}</strong>
+    <small class="{% if p.next_due_date < today %}neg-text{% else %}muted{% endif %}">{% if p.next_due_date < today %}Overdue · {% endif %}Due {{ p.next_due_date|date:"d M Y" }}</small></div>
+  <div class="actions">
+{% if p.last_paid_date and p.last_paid_date == today or p.last_paid_date and p.next_due_date > today %}
+    <span class="btn btn-ghost" aria-disabled="true">
+        <span aria-hidden="true">✓</span> Paid
+    </span>
+{% else %}
+    <form method="post" action="{% url 'payments:payment_paid' p.pk %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ghost">Mark paid</button>
+    </form>
+{% endif %}    <a class="icon-btn" href="{% url 'payments:payment_edit' p.pk %}" aria-label="Edit {{ p.name }}">{% include "partials/icon.html" with name="edit" %}</a>
+    <form method="post" action="{% url 'payments:payment_delete' p.pk %}" class="js-confirm" data-confirm="Delete {{ p.name }} Past transactions are kept.">{% csrf_token %}
+      <button class="icon-btn danger" aria-label="Delete {{ p.name }}">{% include "partials/icon.html" with name="trash" %}</button></form>
+  </div>
+</article>
+{% empty %}
+<div class="card empty"><h2>No regular payments yet</h2><p class="muted">Add your rent, subscriptions or EMI once and Finsight will remind you before every due date.</p>
+  <a class="btn btn-primary" href="{% url 'payments:payment_add' %}">Add your first payment</a></div>
+{% endfor %}
+
+{% if inactive %}<h3 class="muted">Inactive</h3>
+  {% for p in inactive %}<article class="card pay-row dim"><div class="grow"><strong>{{ p.name }}</strong> <small class="muted">{% money p.amount from_currency=p.currency %} · {{ p.get_frequency_display }}</small></div>
+    <a class="btn btn-ghost" href="{% url 'payments:payment_edit' p.pk %}">Edit</a></article>{% endfor %}{% endif %}
+{% endblock %}
+

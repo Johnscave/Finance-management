@@ -1,0 +1,27 @@
+﻿{% extends "base.html" %}
+{% load tags %}
+{% block title %}Spending insights{% endblock %}
+{% block heading %}Spending behaviour analysis{% endblock %}
+{% block content %}
+<section class="card"><h3>Personalised recommendations</h3>
+  <p class="muted small">Every line is computed from your own transactions, budgets and regular payments.</p>
+  {% include "finance/_insight_list.html" %}</section>
+
+<div class="grid-2 align-start">
+  <section class="card"><h3>Next 4 weeks forecast</h3>
+    {% if forecast.available %}
+      <p class="big-number">{% money forecast.predicted_total %}</p>
+      <p class="muted">{% money forecast.daily_average %} per day · method: {{ forecast.method }}{% if forecast.method == "linear_regression" %} (linear regression{% if forecast.mae_weekly is not None %}, back-test error {{ forecast.mae_weekly|floatformat:0 }} per week{% endif %}{% if forecast.evaluation and forecast.evaluation.mape is not None %}, MAPE {{ forecast.evaluation.mape }}%{% endif %}){% endif %}</p>
+      <p class="muted small">{{ forecast.message }}</p>
+    {% else %}<div class="notice">{{ forecast.message }}</div>{% endif %}
+  </section>
+  <section class="card"><h3>Unusual spending <small class="muted">last 90 days</small></h3>
+    <p class="muted small">Method: {% if anomalies.method == "isolation_forest" %}IsolationForest (machine learning){% else %}simple rules{% endif %} · {{ anomalies.n_transactions }} expense transactions analysed</p>
+    {% if anomalies.message %}<div class="notice">{{ anomalies.message }}</div>{% endif %}
+    {% for a in anomalies.anomalies %}
+      <div class="insight sev-warning"><strong>{{ a.category }} · {{ a.date|date:"d M Y" }} · {% money a.amount %}</strong><p>{{ a.explanation }}</p></div>
+    {% empty %}{% if not anomalies.message %}<div class="empty-inline">Nothing unusual found. </div>{% endif %}{% endfor %}
+  </section>
+</div>
+{% endblock %}
+

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Charts{% endblock %}
+{% block heading %}Charts{% endblock %}
+{% block content %}
+<div class="subnav"><span class="muted">Analytics of your own data</span><span class="grow"></span>
+  <a class="btn btn-ghost" href="{% url 'analytics:open' %}" target="_blank" rel="noopener noreferrer">Open in new tab</a>
+  <a class="btn btn-ghost" href="{% url 'analytics:charts' %}">Reload analytics</a></div>
+<div class="card frame-card">
+  <iframe class="analytics-frame" src="{{ streamlit_src }}" title="Finsight analytics" referrerpolicy="no-referrer"></iframe>
+</div>
+<p class="muted small">If the charts don’t load, make sure to add more transaction history, so that you can see the visualization of your expenses.</p>
+{% endblock %}

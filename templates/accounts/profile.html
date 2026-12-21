@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block heading %}Profile{% endblock %}
+{% block content %}
+<div class="grid-2 align-start">
+  <form method="post" enctype="multipart/form-data" class="card form-card" novalidate>{% csrf_token %}
+    <h3>Your details</h3>
+    <div class="avatar-row">
+      {% if user.profile.photo %}<img class="avatar lg" src="{{ user.profile.photo.url }}" alt="Your photo">{% else %}<span class="avatar lg">{{ user.display_name|slice:":1"|upper }}</span>{% endif %}
+      <div>{% include "account/_field.html" with field=form.photo %}
+        {% if user.profile.photo %}<label class="check">{{ form.remove_photo }} {{ form.remove_photo.label }}</label>{% endif %}</div>
+    </div>
+    {% include "account/_field.html" with field=form.first_name %}
+    {% include "account/_field.html" with field=form.last_name %}
+    <div class="field"><label>Email</label><input value="{{ user.email }}" disabled></div>
+    {% include "account/_field.html" with field=form.default_currency %}
+    <button class="btn btn-primary">Save changes</button>
+  </form>
+
+  <section class="card" id="finance-profiles">
+    <h3>Finance profiles</h3>
+    <p class="muted">Keep separate ledgers — Personal, Family, Student, Travel — under one login.</p>
+    {% for p in profiles %}
+      <div class="fp-row">
+        <form method="post" action="{% url 'accounts:fp_update' p.pk %}" class="fp-edit">{% csrf_token %}
+          <input name="name" value="{{ p.name }}" maxlength="60" aria-label="Profile name">
+          <select name="currency" aria-label="Currency">{% for code, lbl in new_profile_form.fields.currency.choices %}<option value="{{ code }}" {% if p.currency == code %}selected{% endif %}>{{ code }}</option>{% endfor %}</select>
+          <button class="btn btn-ghost">Rename</button>
+        </form>
+        {% if p.pk == finance_profile.pk %}<span class="pill risk-low">Active</span>
+        {% else %}<form method="post" action="{% url 'accounts:fp_switch' p.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'accounts:profile' %}"><button class="btn btn-ghost">Switch</button></form>{% endif %}
+        <form method="post" action="{% url 'accounts:fp_delete' p.pk %}" class="js-confirm" data-confirm="Delete “{{ p.name }}” and ALL its transactions and budgets? This can’t be undone.">{% csrf_token %}
+          <button class="icon-btn danger" aria-label="Delete {{ p.name }}">{% include "partials/icon.html" with name="trash" %}</button></form>
+      </div>
+    {% endfor %}
+    <h4>Add a profile</h4>
+    <form method="post" action="{% url 'accounts:fp_create' %}" class="fp-edit">{% csrf_token %}
+      {{ new_profile_form.name }} {{ new_profile_form.currency }}
+      <button class="btn btn-primary">Create</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

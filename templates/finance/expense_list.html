@@ -1,0 +1,52 @@
+﻿{% extends "base.html" %}
+{% load tags %}
+{% block title %}Expenses{% endblock %}
+{% block heading %}Expenses{% endblock %}
+{% block content %}
+<div class="subnav"><a class="active" href="{% url 'finance:expense_list' %}">Transactions</a><a href="{% url 'finance:category_list' %}">Categories</a><a href="{% url 'reports:report_list' %}">Reports</a>
+  <span class="grow"></span><a class="btn btn-primary" href="{% url 'finance:transaction_add' %}">{% include "partials/icon.html" with name="plus" %} Add transaction</a></div>
+
+<form class="card toolbar" method="get">
+  <select name="period" id="period-select">{% for v, l in period_choices %}<option value="{{ v }}" {% if period.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <span class="inline-fields" id="custom-fields" {% if period.kind != 'custom' %}hidden{% endif %}>
+    <input type="date" name="start" value="{{ period.start|date:'Y-m-d' }}"><span>to</span><input type="date" name="end" value="{{ period.end|date:'Y-m-d' }}">
+  </span>
+  <select name="kind"><option value="">All types</option>{% for v, l in kinds %}<option value="{{ v }}" {% if filter.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.pk }}" {% if filter.category == c.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+  <input type="search" name="q" value="{{ filter.q|default:'' }}" placeholder="Search notes">
+  <button class="btn btn-primary">Filter</button>
+</form>
+
+<p class="muted">{{ period.label }} · Expenses <b>{% money totals.expense %}</b> · Income <b>{% money totals.income %}</b> · Savings <b>{% money totals.savings %}</b></p>
+
+<div class="card table-card">
+  <table class="table">
+    <thead><tr><th>Date</th><th>Category</th><th>Note</th><th class="num">Amount</th><th></th></tr></thead>
+    <tbody>
+    {% for t in page %}
+      <tr>
+        <td>{{ t.date|date:"d M Y" }}{% if t.time %}<small class="muted"> {{ t.time|time:"H:i" }}</small>{% endif %}</td>
+        <td><span class="chip" style="--c:{{ t.category.color }}"><i></i>{{ t.category.name }}</span></td>
+        <td>{{ t.note|default:"" }}</td>
+        <td class="num {% if t.kind == 'income' %}pos-text{% endif %}">{% if t.kind == 'income' %}+{% endif %}{% money t.amount from_currency=t.currency %}</td>
+        <td class="actions">
+          <a class="icon-btn" href="{% url 'finance:transaction_edit' t.pk %}" aria-label="Edit">{% include "partials/icon.html" with name="edit" %}</a>
+          <form method="post" action="{% url 'finance:transaction_delete' t.pk %}" class="js-confirm" data-confirm="Delete this transaction?">{% csrf_token %}
+            <button class="icon-btn danger" aria-label="Delete">{% include "partials/icon.html" with name="trash" %}</button></form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="5" class="empty-inline">Nothing here for this period. <a href="{% url 'finance:transaction_add' %}">Add a transaction</a>.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page.paginator.num_pages > 1 %}
+<div class="pager">
+  {% if page.has_previous %}<a class="btn btn-ghost" href="?{{ querystring }}&page={{ page.previous_page_number }}"> Previous</a>{% endif %}
+  <span class="muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-ghost" href="?{{ querystring }}&page={{ page.next_page_number }}">Next </a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+

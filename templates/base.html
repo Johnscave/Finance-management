@@ -1,0 +1,170 @@
+{% load static tags %}<!doctype html>
+<html lang="en" data-theme-pref="{{ user_theme|default:'' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Finsight{% endblock %} · Finsight</title>
+  <script nonce="{{ csp_nonce }}">
+    (function () {
+      var d = document.documentElement;
+      var pref = d.dataset.themePref || localStorage.getItem('finora-theme') || 'system';
+      var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      d.dataset.theme = dark ? 'dark' : 'light';
+      d.dataset.themeSetting = pref;
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'css/finora.css' %}">
+  {% if user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/finly.css' %}">{% endif %}
+</head>
+<body class="{% block body_class %}app{% endblock %}">
+{% block shell %}
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+    <a class="brand" href="{% url 'finance:dashboard' %}"><span class="brand-mark">{% include "partials/icon.html" with name="wallet" %}</span><span>Finsight</span></a>
+
+    <details class="fp-switcher">
+      <summary><span class="fp-label">Finance profile</span><strong>{{ finance_profile.name }}</strong><small>{{ finance_profile.currency }}</small></summary>
+      <div class="fp-menu">
+        {% for fp in finance_profiles %}
+          <form method="post" action="{% url 'accounts:fp_switch' fp.pk %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <button type="submit" class="fp-item{% if fp.pk == finance_profile.pk %} is-active{% endif %}">{{ fp.name }} <small>{{ fp.currency }}</small></button>
+          </form>
+        {% endfor %}
+        <a class="fp-item" href="{% url 'accounts:profile' %}#finance-profiles">Manage profiles…</a>
+      </div>
+    </details>
+
+    <nav class="nav">
+      <a href="{% url 'accounts:profile' %}" class="{% if nav_section == 'profile' %}active{% endif %}">{% include "partials/icon.html" with name="user" %}<span>Profile</span></a>
+      <a href="{% url 'finance:dashboard' %}" class="{% if nav_section == 'dashboard' %}active{% endif %}">{% include "partials/icon.html" with name="grid" %}<span>Dashboard</span></a>
+      <a href="{% url 'analytics:charts' %}" class="{% if nav_section == 'charts' %}active{% endif %}">{% include "partials/icon.html" with name="chart" %}<span>Charts</span></a>
+      <a href="{% url 'finance:forecasting' %}" class="{% if nav_section == 'forecasting' %}active{% endif %}">{% include "partials/icon.html" with name="chart" %}<span>Forecasting</span></a>
+      <a href="{% url 'finance:expense_list' %}" class="{% if nav_section == 'expenses' %}active{% endif %}">{% include "partials/icon.html" with name="card" %}<span>Expenses</span></a>
+      <a href="{% url 'finance:budget_list' %}" class="{% if nav_section == 'budgets' %}active{% endif %}">{% include "partials/icon.html" with name="target" %}<span>Budget</span></a>
+      <a href="{% url 'reminders:reminders' %}" class="{% if nav_section == 'reminders' %}active{% endif %}">{% include "partials/icon.html" with name="bell" %}<span>Reminders</span></a>
+      <a href="{% url 'payments:regular_payments' %}" class="{% if nav_section == 'payments' %}active{% endif %}">{% include "partials/icon.html" with name="repeat" %}<span>Regular Payments</span></a>
+      <a href="{% url 'accounts:settings' %}" class="{% if nav_section == 'settings' %}active{% endif %}">{% include "partials/icon.html" with name="sliders" %}<span>Settings</span></a>
+    </nav>
+
+    <div class="sidebar-user">
+      {% if user.profile.photo %}<img class="avatar" src="{{ user.profile.photo.url }}" alt="">{% else %}<span class="avatar">{{ user|initials }}</span>{% endif %}
+      <div class="who"><strong>{{ user.display_name }}</strong><small>{{ user.email }}</small></div>
+      <form method="post" action="{% url 'account_logout' %}">{% csrf_token %}
+        <button class="icon-btn" title="Log out" aria-label="Log out">{% include "partials/icon.html" with name="logout" %}</button>
+      </form>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open menu">{% include "partials/icon.html" with name="menu" %}</button>
+      <h1 class="page-title">{% block heading %}{% endblock %}</h1>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="theme-btn" title="Theme: click to cycle light / dark / system" aria-label="Change theme">
+          <span class="theme-icon" data-for="light">{% include "partials/icon.html" with name="sun" %}</span>
+          <span class="theme-icon" data-for="dark">{% include "partials/icon.html" with name="moon" %}</span>
+          <span class="theme-icon" data-for="system">{% include "partials/icon.html" with name="monitor" %}</span>
+        </button>
+        <div class="notif">
+          <button class="icon-btn" id="notif-btn" aria-label="Notifications" aria-expanded="false">
+            {% include "partials/icon.html" with name="bell" %}<span class="badge" id="notif-badge" hidden>0</span>
+          </button>
+          <div class="notif-panel" id="notif-panel" hidden>
+            <div class="notif-head"><strong>Notifications</strong><button class="link-btn" id="notif-read">Mark all read</button></div>
+            <ul id="notif-list" data-url="{% url 'notifications:recent' %}" data-read-url="{% url 'notifications:mark_all_read' %}"></ul>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+{% for m in messages %}<span class="toast-seed" data-level="{{ m.level_tag }}" hidden>{{ m }}</span>{% endfor %}
+
+{% if onboarding_hint %}
+<aside class="hint" id="hint" data-key="{{ onboarding_key }}" data-url="{% url 'accounts:dismiss_hint' %}">
+  <strong>Tip</strong><p>{{ onboarding_hint }}</p>
+  <button class="link-btn" id="hint-ok">Got it</button>
+</aside>
+{% endif %}
+
+<dialog id="confirm-dialog" class="dialog">
+  <form method="dialog">
+    <h3>Are you sure?</h3><p id="confirm-text"></p>
+    <div class="dialog-actions"><button value="cancel" class="btn btn-ghost">Cancel</button><button value="ok" class="btn btn-danger" id="confirm-ok">Delete</button></div>
+  </form>
+</dialog>
+
+{% if user.is_authenticated %}
+<div class="finly-root" id="finly-root" data-api-url="{% url 'finance:chatbot_api' %}">
+  <button type="button" class="finly-launcher" id="finly-launcher" aria-expanded="false" aria-controls="finly-panel">
+    <span class="finly-launcher-icon" aria-hidden="true">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </span>
+    <span>Ask Finly</span>
+  </button>
+
+  <section class="finly-panel" id="finly-panel" role="dialog" aria-label="Finly AI Assistant" hidden>
+    <header class="finly-header">
+      <div class="finly-avatar" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v1h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2V6a4 4 0 0 1 4-4z"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/></svg>
+      </div>
+      <div class="finly-title-wrap">
+        <h2 class="finly-title">Finly AI Assistant</h2>
+        <small class="finly-subtitle">Personal finance assistant in Finsight</small>
+      </div>
+      <div class="finly-header-actions">
+        <button type="button" class="finly-clear" id="finly-clear" title="Clear conversation">Clear</button>
+        <button type="button" class="finly-close" id="finly-close" aria-label="Close Finly">{% include "partials/icon.html" with name="x" %}</button>
+      </div>
+    </header>
+
+    <div class="finly-privacy" id="finly-privacy">
+      {% if FINLY_PAID_CONTEXT_AVAILABLE %}
+        <span>Paid user-context mode is available. By default, Finly does not access your financial records.</span>
+        <label class="finly-consent">
+          <input type="checkbox" id="finly-consent-checkbox">
+          <span>Share my aggregated current-month summary (no names, emails, or notes) with Finly for this chat.</span>
+        </label>
+      {% else %}
+        <span>Privacy notice: Finly operates in general mode and cannot view your personal financial records. Please do not enter sensitive, confidential, or personal financial details.</span>
+      {% endif %}
+    </div>
+
+    <div class="finly-messages" id="finly-messages" aria-live="polite">
+      <div class="finly-msg finly-msg-bot">Hi! I'm Finly, your personal finance assistant. How can I help you today?</div>
+      <div class="finly-suggestions" id="finly-suggestions">
+        <button type="button" class="finly-chip" data-question="How can I manage my monthly budget?">How can I manage my monthly budget?</button>
+        <button type="button" class="finly-chip" data-question="Explain the 50/30/20 budgeting rule.">Explain the 50/30/20 budgeting rule.</button>
+        <button type="button" class="finly-chip" data-question="How can I improve my savings habits?">How can I improve my savings habits?</button>
+        <button type="button" class="finly-chip" data-question="How does expense categorisation work?">How does expense categorisation work?</button>
+        <button type="button" class="finly-chip" data-question="How can I use Finsight effectively?">How can I use Finsight effectively?</button>
+      </div>
+    </div>
+
+    <div class="finly-loading" id="finly-loading" hidden>
+      <span class="finly-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span>Finly is thinking…</span>
+    </div>
+
+    <div class="finly-error" id="finly-error" role="alert" hidden></div>
+
+    <form class="finly-form" id="finly-form">
+      <textarea class="finly-input" id="finly-input" rows="1" maxlength="1000" placeholder="Ask a finance question…" aria-label="Message Finly"></textarea>
+      <button type="submit" class="finly-send" id="finly-send">Send</button>
+    </form>
+  </section>
+</div>
+<script src="{% static 'js/finly.js' %}" defer></script>
+{% endif %}
+{% endblock %}
+<script src="{% static 'js/finora.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

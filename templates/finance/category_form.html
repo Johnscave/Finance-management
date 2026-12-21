@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Edit category{% endblock %}
+{% block heading %}Edit category{% endblock %}
+{% block content %}
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {% if cat.is_default %}<p class="muted">Default categories keep their name and type. You can change the colour.</p>{% endif %}
+  {% include "account/_field.html" with field=form.name %}
+  {% include "account/_field.html" with field=form.kind %}
+  {% include "account/_field.html" with field=form.color %}
+  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'finance:category_list' %}">Cancel</a><button class="btn btn-primary">Save</button></div>
+</form>
+{% endblock %}

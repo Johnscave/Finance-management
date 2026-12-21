@@ -1,0 +1,16 @@
+{% extends "account/auth_base.html" %}
+{% block title %}Sign up{% endblock %}
+{% block tab_signup %}active{% endblock %}
+{% block auth_form %}
+<h1>Create your account</h1>
+<p class="muted">Free, and it takes under a minute.</p>
+<form method="post" action="{% url 'account_signup' %}" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  {% include "account/_field.html" with field=form.first_name %}
+  {% include "account/_field.html" with field=form.email %}
+  {% include "account/_field.html" with field=form.password1 %}
+  {% include "account/_field.html" with field=form.password2 %}
+  {{ redirect_field }}
+  <button type="submit" class="btn btn-primary btn-block">Create account</button>
+</form>
+{% endblock %}

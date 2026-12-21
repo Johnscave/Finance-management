@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ mode }} budget{% endblock %}
+{% block heading %}{{ mode }} budget{% endblock %}
+{% block content %}
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <p class="muted">Budgets can be any length — e.g. ₹30,000 for one month, or ₹90,000 from 1 Oct to 31 Dec. Amounts are in <strong>{{ finance_profile.currency }}</strong>.</p>
+  <div class="grid-2">
+    {% include "account/_field.html" with field=form.name %}
+    {% include "account/_field.html" with field=form.amount %}
+    {% include "account/_field.html" with field=form.start_date %}
+    {% include "account/_field.html" with field=form.end_date %}
+  </div>
+  <label class="check">{{ form.is_active }} Active</label>
+  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'finance:budget_list' %}">Cancel</a><button class="btn btn-primary">Save budget</button></div>
+</form>
+{% endblock %}

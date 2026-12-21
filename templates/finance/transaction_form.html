@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ mode }} transaction{% endblock %}
+{% block heading %}{{ mode }} transaction{% endblock %}
+{% block content %}
+<form method="post" class="card form-card" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <p class="muted">Saving to <strong>{{ finance_profile.name }}</strong> ({{ finance_profile.currency }}).</p>
+  <div class="grid-2">
+    {% include "account/_field.html" with field=form.kind %}
+    {% include "account/_field.html" with field=form.category %}
+    {% include "account/_field.html" with field=form.amount %}
+    {% include "account/_field.html" with field=form.date %}
+    {% include "account/_field.html" with field=form.time %}
+    {% include "account/_field.html" with field=form.note %}
+  </div>
+  <div class="form-actions"><a class="btn btn-ghost" href="{% url 'finance:expense_list' %}">Cancel</a><button class="btn btn-primary">Save</button></div>
+</form>
+{{ category_kinds|json_script:"category-kinds" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/transaction_form.js' %}" defer></script>{% endblock %}

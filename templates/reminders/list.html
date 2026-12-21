@@ -1,0 +1,39 @@
+﻿{% extends "base.html" %}
+{% load tags %}
+{% block title %}Reminders{% endblock %}
+{% block heading %}Reminders{% endblock %}
+{% block content %}
+<div class="subnav"><span class="muted">Next 30 days alerts are sent to your notification bell</span><span class="grow"></span>
+  <a class="btn btn-ghost" href="{% url 'payments:regular_payments' %}">Regular payments</a>
+  <a class="btn btn-primary" href="{% url 'reminders:reminder_add' %}">{% include "partials/icon.html" with name="plus" %} Add reminder</a></div>
+
+<section class="kpis">
+  <article class="kpi"><span>Upcoming items</span><strong>{{ items|length }}</strong></article>
+  <article class="kpi"><span>Recommended reserve</span><strong>{% money reserve %}</strong><small>Keep this aside for the next 30 days</small></article>
+  <article class="kpi {% if high_risk %}neg{% else %}pos{% endif %}"><span>Not covered by budget</span><strong>{{ high_risk|length }}</strong></article>
+</section>
+
+<div class="card table-card">
+  <table class="table">
+    <thead><tr><th>Payment</th><th class="num">Amount</th><th>Due</th><th>Budget coverage</th><th class="num">Reserve</th><th>Risk</th><th></th></tr></thead>
+    <tbody>
+    {% for i in items %}
+      <tr>
+        <td><strong>{{ i.title }}</strong>{% if i.category_name %}<br><span class="chip" style="--c:{{ i.category_color }}"><i></i>{{ i.category_name }}</span>{% else %}<br><small class="muted">One-off reminder</small>{% endif %}</td>
+        <td class="num">{% if i.amount %}{% with display_currency=i.currency %}{% money i.amount %}{% endwith %}{% else %}{% endif %}</td>
+        <td>{{ i.due|date:"d M Y" }}<br><small class="{% if i.overdue %}neg-text{% else %}muted{% endif %}">{% if i.overdue %}{{ i.days_until|cut:"-" }} day{{ i.days_until|cut:"-"|pluralize }} overdue{% elif i.days_until == 0 %}today{% else %}in {{ i.days_until }} day{{ i.days_until|pluralize }}{% endif %}</small></td>
+        <td>{% if i.coverage_percent is not None %}<div class="bar"><i style="width:{{ i.coverage_percent }}%;background:{% if i.risk == 'high' %}var(--danger){% elif i.risk == 'medium' %}var(--warn){% else %}var(--ok){% endif %}"></i></div><small class="muted">{{ i.coverage_percent }}%  {{ i.budget_name }}</small>{% else %}<small class="muted">{% if i.risk == 'unknown' %}No budget covers this date{% else %}{% endif %}</small>{% endif %}</td>
+        <td class="num">{% if i.amount %}{% with display_currency=i.currency %}{% money i.recommended_reserve %}{% endwith %}{% else %}{% endif %}</td>
+        <td><span class="pill risk-{{ i.risk }}">{{ i.risk_label }}</span></td>
+        <td class="actions">{% if i.source == 'reminder' %}
+          <form method="post" action="{% url 'reminders:reminder_done' i.obj_id %}">{% csrf_token %}<button class="btn btn-ghost">Done</button></form>
+          <a class="icon-btn" href="{% url 'reminders:reminder_edit' i.obj_id %}" aria-label="Edit">{% include "partials/icon.html" with name="edit" %}</a>
+        {% else %}<a class="btn btn-ghost" href="{% url 'payments:regular_payments' %}">Manage</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="empty-inline">Nothing due in the next 30 days. Add a <a href="{% url 'payments:payment_add' %}">regular payment</a> or a <a href="{% url 'reminders:reminder_add' %}">one-off reminder</a>.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">Coverage compares each item with what is left in the budget that covers its due date, after setting aside earlier payments. It doesn't predict other spending.</p>
+{% endblock %}
+

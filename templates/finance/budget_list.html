@@ -1,0 +1,62 @@
+﻿{% extends "base.html" %}
+{% load tags %}
+{% block title %}Budget{% endblock %}
+{% block heading %}Budget setting &amp; tracking{% endblock %}
+{% block content %}
+<div class="subnav"><span class="grow"></span><a class="btn btn-primary" href="{% url 'finance:budget_add' %}">{% include "partials/icon.html" with name="plus" %} New budget</a></div>
+{% for s in statuses %}
+<article class="card budget health-{{ s.health }}">
+  <header>
+    <div><h3>{{ s.budget.name }}{% if not s.budget.is_active %} <small class="muted">(inactive)</small>{% endif %}</h3>
+      <p class="muted">{{ s.budget.start_date|date:"d M Y" }} {{ s.budget.end_date|date:"d M Y" }}  {{ s.days_total }} days</p></div>
+    <div class="actions">
+      <span class="pill risk-{{ s.risk }}">{{ s.risk_label }}</span>
+      <a class="icon-btn" href="{% url 'finance:budget_edit' s.budget.pk %}" aria-label="Edit">{% include "partials/icon.html" with name="edit" %}</a>
+      <form method="post" action="{% url 'finance:budget_delete' s.budget.pk %}" class="js-confirm" data-confirm="Delete the budget {{ s.budget.name }}â€? Your transactions are kept.">{% csrf_token %}
+        <button class="icon-btn danger" aria-label="Delete">{% include "partials/icon.html" with name="trash" %}</button></form>
+    </div>
+  </header>
+  <div class="bar big"><i style="width:{{ s.bar_percent }}%"></i></div>
+  {% with display_currency=s.currency %}
+  <div class="budget-stats">
+    <div><span>Total budget</span><strong>{% money s.amount %}</strong></div>
+    <div><span>Spent</span><strong>{% money s.spent %}</strong></div>
+    <div><span>Remaining</span><strong class="{% if s.remaining < 0 %}neg-text{% endif %}">{% money s.remaining %}</strong></div>
+    <div><span>Used</span><strong>{{ s.percent_used }}%</strong></div>
+  </div>
+  <p class="muted small">
+    {% if s.risk == 'not_started' %}Starts {{ s.budget.start_date|date:"d M" }}.
+    {% elif s.days_left == 0 and s.days_elapsed == s.days_total %}Budget period has ended.
+    {% else %}{{ s.days_left }} day{{ s.days_left|pluralize }} left{% if s.projected %}  at the current pace you will spend about <b>{% money s.projected %}</b> by the end{% endif %}.{% endif %}
+  </p>
+  {% endwith %}
+</article>
+{% empty %}
+<div class="card empty"><h2>No budgets yet</h2><p class="muted">Create a monthly budget â€” or one that spans 3, 4 or 6 months.</p>
+  <a class="btn btn-primary" href="{% url 'finance:budget_add' %}">Create your first budget</a></div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const exceededBudgets = [
+        {% for s in statuses %}
+            {% if s.remaining < 0 %}
+                "{{ s.budget.name|escapejs }}",
+            {% endif %}
+        {% endfor %}
+    ];
+
+    exceededBudgets.forEach(function (name) {
+        if (window.Finora && typeof window.Finora.toast === 'function') {
+            window.Finora.toast(
+                'Budget exceeded: ' + name + '. You have spent more than your limit!',
+                'error'
+            );
+        }
+    });
+});
+</script>
+{% endblock %}
+

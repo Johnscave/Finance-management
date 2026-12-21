@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports{% endblock %}
+{% block content %}
+<div class="subnav"><a href="{% url 'finance:expense_list' %}">Transactions</a><a href="{% url 'finance:category_list' %}">Categories</a><a class="active" href="{% url 'reports:report_list' %}">Reports</a></div>
+<form method="post" action="{% url 'reports:report_download' %}" class="card form-card">{% csrf_token %}
+  <h3>Download a report</h3>
+  <p class="muted">Includes income, expenses, savings, profit/loss, budget, category breakdown, major expenses, insights and upcoming payments for <strong>{{ finance_profile.name }}</strong>.</p>
+  <div class="grid-2">
+    {% include "account/_field.html" with field=form.period %}
+    {% include "account/_field.html" with field=form.format %}
+    {% include "account/_field.html" with field=form.start %}
+    {% include "account/_field.html" with field=form.end %}
+  </div>
+  <p class="muted small">Start/end dates are used only when the period is “Custom”.</p>
+  <button class="btn btn-primary">Download report</button>
+</form>
+{% if history %}<section class="card"><h3>Recent downloads</h3>
+  {% for h in history %}<div class="cat-line"><strong>{{ h.get_fmt_display }}</strong><span class="muted">{{ h.period_start|date:"d M Y" }} – {{ h.period_end|date:"d M Y" }}</span><span class="grow"></span><small class="muted">{{ h.created_at|date:"d M, H:i" }}</small></div>{% endfor %}</section>{% endif %}
+{% endblock %}
