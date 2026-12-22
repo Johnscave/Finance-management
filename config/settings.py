@@ -84,7 +84,20 @@ TEMPLATES = [
     },
 ]
 
-if os.environ.get("DB_ENGINE", "").lower() in {"postgres", "postgresql"}:
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+if DATABASE_URL:
+    import dj_database_url
+
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=60,
+            ssl_require=True,
+        )
+    }
+
+elif os.environ.get("DB_ENGINE", "").lower() in {"postgres", "postgresql"}:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -96,9 +109,13 @@ if os.environ.get("DB_ENGINE", "").lower() in {"postgres", "postgresql"}:
             "CONN_MAX_AGE": 60,
         }
     }
+
 else:
     DATABASES = {
-        "default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
